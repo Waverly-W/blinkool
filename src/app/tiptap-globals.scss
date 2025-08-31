@@ -1,0 +1,4 @@
+/* 仅引入 Tiptap UI Components 所需 SCSS，不再触发 tailwind 的 @import 冲突 */
+@import '../styles/_variables.scss';
+@import '../styles/_keyframe-animations.scss';
+
