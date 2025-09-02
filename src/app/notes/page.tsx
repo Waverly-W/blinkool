@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { upsertNote } from "@/api/notes";
+import { upsertNote, trashNote } from "@/api/notes";
 
 import { Protected } from "@/components/protected";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { normalizeError } from "@/lib/http/error";
 
-import { TiptapEditor } from "@/components/tiptap";
+import { SimpleEditor } from "@/components/tiptap-templates/simple/simple-editor";
 import { NotesList } from "@/components/notes-list";
 import { type NoteTypeFilter } from "@/components/note-type-filter";
 
@@ -108,12 +108,11 @@ function NotesContent({
               </Button>
             </div>
           </div>
-          <TiptapEditor
+          <SimpleEditor
             value={editorContent}
             onChange={setEditorContent}
             placeholder="开始编写..."
-            autoSave={false}
-            outputFormat="markdown"
+            fullScreen={false}
           />
         </div>
       ) : (

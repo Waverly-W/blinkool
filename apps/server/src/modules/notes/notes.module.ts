@@ -1,0 +1,13 @@
+import { Module } from '@nestjs/common'
+import { NotesController } from './notes.controller'
+import { NotesService } from './notes.service'
+import { PrismaService } from '../../prisma/prisma.service'
+import { JwtModule } from '@nestjs/jwt'
+
+@Module({
+  imports: [JwtModule.register({ global: true })],
+  controllers: [NotesController],
+  providers: [NotesService, PrismaService],
+})
+export class NotesModule {}
+

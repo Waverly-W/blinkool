@@ -10,13 +10,13 @@ export function htmlToMarkdown(html: string): string {
   let markdown = html;
   
   // 移除外层的 p 标签（如果整个内容只是一个段落）
-  if (markdown.match(/^<p>(.*)<\/p>$/s)) {
-    markdown = markdown.replace(/^<p>(.*)<\/p>$/s, '$1');
+  if (/^<p>([\s\S]*)<\/p>$/.test(markdown)) {
+    markdown = markdown.replace(/^<p>([\s\S]*)<\/p>$/, '$1');
   }
   
-  // 标题转换
+  // 标题转换（在每个标题后追加一个空行，避免与下一个块粘连）
   markdown = markdown.replace(/<h([1-6])>(.*?)<\/h[1-6]>/g, (match, level, content) => {
-    return '#'.repeat(parseInt(level)) + ' ' + content;
+    return '#'.repeat(parseInt(level)) + ' ' + content + '\n\n';
   });
   
   // 粗体转换
@@ -31,7 +31,7 @@ export function htmlToMarkdown(html: string): string {
   markdown = markdown.replace(/<code>(.*?)<\/code>/g, '`$1`');
   
   // 代码块转换
-  markdown = markdown.replace(/<pre><code(?:\s+class="language-(\w+)")?>(.*?)<\/code><\/pre>/gs, (match, lang, code) => {
+  markdown = markdown.replace(/<pre><code(?:\s+class="language-(\w+)")?>([\s\S]*?)<\/code><\/pre>/g, (match, lang, code) => {
     const language = lang || '';
     return '```' + language + '\n' + code.trim() + '\n```';
   });
@@ -44,9 +44,25 @@ export function htmlToMarkdown(html: string): string {
     return `![${alt || ''}](${src})`;
   });
   
+  // 任务列表转换（Tiptap TaskList -> Markdown - [ ] / - [x]）
+  markdown = markdown.replace(/<ul[^>]*data-type="taskList"[^>]*>([\s\S]*?)<\/ul>/g, (match, content) => {
+    const items = content.replace(/<li[^>]*data-checked="(true|false)"[^>]*>([\s\S]*?)<\/li>/g, (_m, checked, inner) => {
+      // 去除 input/label 以及其他标签，保留纯文本
+      const text = inner
+        .replace(/<input[^>]*>/g, '')
+        .replace(/<label[^>]*>/g, '')
+        .replace(/<\/label>/g, '')
+        .replace(/<[^>]*>/g, '')
+        .trim();
+      return `- [${checked === 'true' ? 'x' : ' '}] ${text}\n`;
+    }).trim();
+    return items + '\n\n';
+  });
+
   // 无序列表转换
-  markdown = markdown.replace(/<ul>(.*?)<\/ul>/gs, (match, content) => {
-    return content.replace(/<li>(.*?)<\/li>/g, '- $1').trim();
+  markdown = markdown.replace(/<ul>([\s\S]*?)<\/ul>/g, (match, content) => {
+    const items = content.replace(/<li>([\s\S]*?)<\/li>/g, '- $1\n').trim();
+    return items + '\n\n';
   });
   
   // 有序列表转换
@@ -133,15 +149,25 @@ export function markdownToHtml(markdown: string): string {
   // 水平线转换
   html = html.replace(/^---$/gm, '<hr>');
   
-  // 换行转换
-  html = html.replace(/\n/g, '<br>');
+  // 注意：不要将所有换行强制替换为 <br>，否则会导致标题/列表等块级结构粘连
   
+  // 将 Markdown 任务列表行转换为 TaskList 的 li（支持带/不带 - 前缀）
+  html = html.replace(/^[\s]*[-*]?\s*\[( |x|X)\]\s+(.+)$/gm, (_m, chk, text) => {
+    const checked = (chk === 'x' || chk === 'X') ? 'true' : 'false'
+    return `<li data-checked="${checked}">${text.trim()}</li>`
+  })
+
+  // 将连续的任务 li 包裹为一个 TaskList 容器
+  html = html.replace(/(?:\s*<li data-checked="(?:true|false)">[\s\S]*?<\/li>)+/g, (m) => {
+    return `<ul data-type="taskList">${m}</ul>`
+  })
+
   // 段落转换（简化处理）
-  if (!html.includes('<h') && !html.includes('<ul>') && !html.includes('<ol>') && 
+  if (!html.includes('<h') && !html.includes('<ul') && !html.includes('<ol') &&
       !html.includes('<blockquote>') && !html.includes('<pre>')) {
     html = `<p>${html}</p>`;
   }
-  
+
   return html;
 }
 

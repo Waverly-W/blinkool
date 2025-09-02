@@ -69,11 +69,11 @@ import { ThemeToggle } from "@/components/tiptap-templates/simple/theme-toggle"
 
 // --- Lib ---
 import { handleImageUpload, MAX_FILE_SIZE } from "@/lib/tiptap-utils"
+import { htmlToMarkdown, markdownToHtml, isMarkdown } from "@/components/tiptap"
 
 // --- Styles ---
 import "@/components/tiptap-templates/simple/simple-editor.scss"
 
-import content from "@/components/tiptap-templates/simple/data/content.json"
 
 const MainToolbarContent = ({
   onHighlighterClick,
@@ -183,13 +183,34 @@ const MobileToolbarContent = ({
   </>
 )
 
-export function SimpleEditor() {
+interface SimpleEditorProps {
+  value?: string;
+  onChange?: (value: string) => void;
+  readOnly?: boolean;
+  placeholder?: string;
+  className?: string;
+  fullScreen?: boolean; // 默认 true 保持 /simple 页面全屏效果，嵌入编辑时可传 false
+}
+
+export function SimpleEditor({
+  value = "",
+  onChange,
+  readOnly = false,
+  placeholder,
+  className,
+  fullScreen = true,
+}: SimpleEditorProps) {
   const isMobile = useIsMobile()
   const { height } = useWindowSize()
   const [mobileView, setMobileView] = React.useState<
     "main" | "highlighter" | "link"
   >("main")
   const toolbarRef = React.useRef<HTMLDivElement>(null)
+
+  const initialContent = React.useMemo(() => {
+    const v = value ?? "";
+    return isMarkdown(v) ? markdownToHtml(v) : v;
+  }, [value]);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -199,7 +220,7 @@ export function SimpleEditor() {
         autocomplete: "off",
         autocorrect: "off",
         autocapitalize: "off",
-        "aria-label": "Main content area, start typing to enter text.",
+        "aria-label": placeholder || "Main content area, start typing to enter text.",
         class: "simple-editor",
       },
     },
@@ -229,7 +250,13 @@ export function SimpleEditor() {
         onError: (error) => console.error("Upload failed:", error),
       }),
     ],
-    content,
+    content: initialContent,
+    editable: !readOnly,
+    onUpdate: ({ editor }) => {
+      const html = editor.getHTML();
+      const md = htmlToMarkdown(html);
+      onChange?.(md);
+    },
   })
 
   const rect = useCursorVisibility({
@@ -244,7 +271,10 @@ export function SimpleEditor() {
   }, [isMobile, mobileView])
 
   return (
-    <div className="simple-editor-wrapper">
+    <div
+      className={`simple-editor-wrapper ${className ?? ""}`}
+      style={fullScreen ? { width: "100vw", height: "100vh", overflow: "auto" } : { width: "100%", height: "auto", overflow: "visible" }}
+    >
       <EditorContext.Provider value={{ editor }}>
         <Toolbar
           ref={toolbarRef}
